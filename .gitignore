@@ -1,0 +1,14 @@
+/memory/
+/verification-local/
+node_modules/
+.env
+.env.*
+*.bak
+*.bak.*
+*.tmp
+*.log
+*.zip
+raw_sessions/
+credentials/
+.DS_Store
+Thumbs.db

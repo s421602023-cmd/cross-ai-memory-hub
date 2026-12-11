@@ -1,0 +1,11 @@
+.harvest*
+04_inbox/.harvest*
+.memory-settings.json
+*.bak
+*.bak.*
+*.tmp
+.env
+.env.*
+raw_sessions/
+credentials/
+.obsidian/

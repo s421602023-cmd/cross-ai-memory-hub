@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {ROOT,TOOL_ROOT,normalizeWin,requireMemory} from './lib/paths.mjs';
+import {findSecrets} from './lib/redact.mjs';
+function files(dir,out=[]){for(const e of fs.readdirSync(dir,{withFileTypes:true})){if(['.git','node_modules','.obsidian'].includes(e.name)||e.isSymbolicLink())continue;const f=path.join(dir,e.name);if(e.isDirectory())files(f,out);else if(e.name.endsWith('.md'))out.push(f);}return out;}
+export function checkSnapshot(root=ROOT){const failures=[],markdown=files(root);for(const file of markdown){const content=fs.readFileSync(file,'utf8');for(const hit of findSecrets(content))failures.push(path.relative(root,file)+':'+hit.line+' suspected '+hit.rule);if(path.dirname(file)===path.join(root,'01_projects')&&content.trimEnd().split(/\r?\n/).length>300)failures.push(path.relative(root,file)+' dossier line budget exceeded');}
+const index=fs.readFileSync(path.join(root,'MEMORY_INDEX.md'),'utf8'),lines=index.trimEnd().split(/\r?\n/).length,bytes=Buffer.byteLength(index);if(lines>200||bytes>2800)failures.push('MEMORY_INDEX.md budget exceeded');return {ok:failures.length===0,markdownFiles:markdown.length,indexLines:lines,indexBytes:bytes,failures};}
+function git(args){const r=spawnSync('git',args,{cwd:ROOT,encoding:'utf8',windowsHide:true});if(r.error||r.status!==0)throw new Error('Local Git operation failed: '+args[0]);return r.stdout.trim();}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){try{requireMemory();const result=checkSnapshot();console.log(JSON.stringify(result));if(!result.ok)process.exitCode=1;else if(!process.argv.includes('--check-only')){if(normalizeWin(ROOT)===normalizeWin(TOOL_ROOT)||normalizeWin(git(['rev-parse','--show-toplevel']))!==normalizeWin(ROOT))throw new Error('Memory must have its own Git repository. Run init.mjs --git.');git(['add','--all','--','.']);if(git(['diff','--cached','--name-only']))console.log(git(['commit','-m','memory: local snapshot '+new Date().toISOString()]));else console.log('No changes to commit.');}}catch(e){console.error(e.message);process.exitCode=1;}}
